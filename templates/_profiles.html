@@ -1,0 +1,183 @@
+{# Shared blocks. Import "with context" so state/writes/back/lib_names are visible. #}
+
+{% macro hidden(level, name, scope=None) %}
+  <input type="hidden" name="level" value="{{ level }}">
+  <input type="hidden" name="name" value="{{ name }}">
+  <input type="hidden" name="persona" value="{{ state.persona }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  {% if scope %}<input type="hidden" name="scope_id" value="{{ scope.scope_id }}">
+  <input type="hidden" name="kind" value="{{ scope.kind }}">
+  <input type="hidden" name="label" value="{{ scope.label }}">{% endif %}
+{% endmacro %}
+
+{% macro cert_inputs(cert="device-identity", usages="RADSEC_CLIENT") %}
+  <label>Certificate <input name="cert" value="{{ cert }}" size="16"></label>
+  <label>App usages <input name="usages" value="{{ usages }}" size="18" title="Comma-separated"></label>
+{% endmacro %}
+
+{# ---- Switch certificate usage ---- #}
+{% macro cert_actions(p, level, scope) %}
+  <details class="act"><summary>Add usage</summary>
+    <form method="post" action="/change/cert/preview">{{ hidden(level, p.name, scope) }}
+      <input type="hidden" name="action" value="add">
+      <div class="frow">{{ cert_inputs() }}<button class="btn btn-success btn-sm">Preview</button></div></form></details>
+  {% if p.raw.get('device-certificates') %}{% set d0 = p.raw['device-certificates'][0] %}
+  <details class="act"><summary>Remove usage</summary>
+    <form method="post" action="/change/cert/preview">{{ hidden(level, p.name, scope) }}
+      <input type="hidden" name="action" value="remove">
+      <div class="frow">{{ cert_inputs(d0.get('certificate-name', ''), (d0.get('app-usages') or [])|join(',')) }}
+      <button class="btn btn-success btn-sm">Preview</button></div></form></details>{% endif %}
+  {% if level == 'local' %}
+  <details class="act"><summary>Delete override</summary>
+    <form method="post" action="/change/cert/preview">{{ hidden(level, p.name, scope) }}
+      <input type="hidden" name="action" value="delete">
+      <div class="frow"><span class="muted small">The scope falls back to the Library profile, if one exists.</span>
+      <button class="btn btn-success btn-sm">Preview</button></div></form></details>{% endif %}
+{% endmacro %}
+
+{# ---- DNS ---- #}
+{% macro dns_actions(p, level, scope) %}
+  <details class="act"><summary>Add static host</summary>
+    <form method="post" action="/change/dns/preview">{{ hidden(level, p.name, scope) }}
+      <input type="hidden" name="action" value="add_host">
+      <div class="frow">
+        <label>Hostname <input name="hostname" size="22" placeholder="clearpass01" required></label>
+        <label>IP address(es) <input name="ips" size="18" placeholder="10.1.1.10" required></label>
+        <label>VRF <input name="vrf" value="default" size="8"></label>
+        <button class="btn btn-success btn-sm">Preview</button></div></form></details>
+  <details class="act"><summary>Add name server</summary>
+    <form method="post" action="/change/dns/preview">{{ hidden(level, p.name, scope) }}
+      <input type="hidden" name="action" value="add_ns">
+      <div class="frow">
+        <label>Name server IP <input name="ns_ip" size="16" required></label>
+        <label>Priority <input name="priority" size="4" placeholder="next"></label>
+        <label>VRF <input name="vrf" value="default" size="8"></label>
+        <button class="btn btn-success btn-sm">Preview</button></div></form></details>
+  {% if p.entries %}
+  <details class="act"><summary>Modify / delete entry</summary>
+    <form method="post" action="/change/dns/preview">{{ hidden(level, p.name, scope) }}
+      <div class="frow">
+        <label>Entry <select name="entry">{% for e in p.entries %}
+          <option value="{{ e.value }}">{{ e.label }}</option>{% endfor %}</select></label>
+        <label>New value <input name="value" size="18" placeholder="IPs or priority"></label>
+        <button class="btn btn-success btn-sm" name="action" value="modify">Preview modify</button>
+        <button class="btn btn-outline btn-sm" name="action" value="delete">Preview delete</button></div>
+      <div class="hint">Static host: new value = IP address(es). Name server: new value = priority.</div>
+    </form></details>{% endif %}
+{% endmacro %}
+
+{# ---- Authentication servers ---- #}
+{% macro auth_actions(p, level, scope) %}
+  {% if level == 'library' %}
+  <details class="act"><summary>Clone with new address</summary>
+    <form method="post" action="/change/auth/preview" autocomplete="off">{{ hidden(level, p.name, scope) }}
+      <input type="hidden" name="action" value="clone">
+      <div class="frow">
+        <label>New IP / hostname / FQDN <input name="address" size="20" required></label>
+        <label>New profile name <input name="new_name" size="24" value="{{ p.name }}-new" maxlength="63" required></label>
+      </div><div class="frow" style="margin-top:6px">
+        <label>Shared key <input type="password" name="shared_key" size="16" autocomplete="new-password"></label>
+        <label>Confirm <input type="password" name="shared_key2" size="16" autocomplete="new-password"></label>
+        <button class="btn btn-success btn-sm">Preview</button></div>
+      <div class="hint">Central won't change the address of an existing server used by switches, so this
+        creates a new Library profile. Enter the shared key - Central doesn't return the original key.</div>
+    </form></details>{% endif %}
+{% endmacro %}
+
+{% macro tile(p, level="library", scope=None) %}
+  <div class="pcard {{ 'sys' if p.read_only }}">
+    <span class="pname">{{ p.name }}</span>{% if p.read_only %}<span class="badge badge-sys">SYSTEM &middot; READ ONLY</span>{% endif %}
+    <table class="sum">{% for k, v in p.summary %}<tr><td class="k">{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>
+    {% if level == 'library' and p.assigned_to is defined %}
+    <div class="assign-row">
+      {% if p.assigned_to is none %}<span class="muted small">Assignments: could not read</span>
+      {% elif not p.assigned_to %}<span class="badge badge-unassigned">UNASSIGNED</span>
+      {% else %}<span class="tags">{% for a in p.assigned_to %}<span title="{{ a.scope_kind }} - scope {{ a.scope_id }}">{{ a.scope_name }} &middot; {{ a.persona }}</span>{% endfor %}</span>{% endif %}
+    </div>{% endif %}
+    <div class="acts">
+      <details class="act"><summary>JSON</summary><pre>{{ pretty(p.raw) }}</pre></details>
+      {% if writes and not p.read_only %}
+        {% if level == 'library' %}
+        <details class="act"><summary>Assign</summary>
+          <form method="post" action="/change/{{ state.feature }}/preview" class="js-assign">
+            <input type="hidden" name="action" value="assign"><input type="hidden" name="name" value="{{ p.name }}">
+            <input type="hidden" name="back" value="{{ back }}">
+            <div class="frow">
+              <label>Scope level <select name="scope_level" class="js-level">{% for k, l in scope_levels %}
+                <option value="{{ k }}" {{ 'selected' if k == 'site' }}>{{ l }}</option>{% endfor %}</select></label>
+              <label>Scope <select name="scope_id" class="js-scope" required><option value="">Select...</option></select></label>
+              <label>Device functions
+                <span class="checks">{% for x in personas %}
+                  <label class="check"><input type="checkbox" name="persona" value="{{ x }}" class="js-persona"
+                    {{ 'checked' if x == state.persona }}> {{ x }}</label>{% endfor %}
+                  <a href="#" class="js-all small">All</a> &middot; <a href="#" class="js-none small">None</a></span></label>
+              <button class="btn btn-success btn-sm">Preview</button></div></form></details>
+        {% if p.assigned_to %}
+        <details class="act"><summary>Unassign</summary>
+          <form method="post" action="/change/{{ state.feature }}/preview">
+            <input type="hidden" name="action" value="unassign"><input type="hidden" name="name" value="{{ p.name }}">
+            <input type="hidden" name="back" value="{{ back }}">
+            <div class="frow"><label>Assignment <select name="target">{% for a in p.assigned_to %}
+              <option value="{{ a.scope_id }}|{{ a.persona }}">{{ a.scope_name }} &middot; {{ a.persona }}</option>{% endfor %}</select></label>
+              <button class="btn btn-success btn-sm">Preview</button></div></form></details>
+        {% endif %}
+        {% if state.feature in ('cert', 'dns') %}
+        <details class="act"><summary>Clone</summary>
+          <form method="post" action="/change/{{ state.feature }}/preview">
+            <input type="hidden" name="action" value="clone"><input type="hidden" name="name" value="{{ p.name }}">
+            <input type="hidden" name="back" value="{{ back }}">
+            <div class="frow"><label>New profile name <input name="new_name" size="28" value="{{ p.name }}-new" maxlength="63" required></label>
+              <button class="btn btn-success btn-sm">Preview</button></div>
+            <div class="hint">Creates a new Library profile with the same settings. Assign it, then change it.</div>
+          </form></details>
+        {% endif %}{% endif %}
+        {% if state.feature == 'cert' %}{{ cert_actions(p, level, scope) }}
+        {% elif state.feature == 'dns' %}{{ dns_actions(p, level, scope) }}
+        {% elif state.feature == 'auth' %}{{ auth_actions(p, level, scope) }}{% endif %}
+      {% endif %}
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro profiles(list, level="library", scope=None, empty="(none)") %}
+  {% if list is none %}<div class="muted">(could not read)</div>
+  {% elif not list %}<div class="muted small">{{ empty }}</div>
+  {% else %}<div class="pgrid">{% for p in list %}{{ tile(p, level, scope) }}{% endfor %}</div>{% endif %}
+{% endmacro %}
+
+{% macro assigned(names) %}
+  {% if names is none %}<span class="muted">(could not read)</span>
+  {% elif not names %}<span class="muted small">(none)</span>
+  {% else %}<span class="tags">{% for n in names %}<span>{{ n }}</span>{% endfor %}</span>{% endif %}
+{% endmacro %}
+
+{% macro new_override(lvl) %}
+  {% if writes and state.feature == 'cert' %}
+  <div class="acts"><details class="act"><summary>New local override here</summary>
+    <form method="post" action="/change/cert/preview">
+      <input type="hidden" name="action" value="add"><input type="hidden" name="level" value="local">
+      <input type="hidden" name="persona" value="{{ state.persona }}"><input type="hidden" name="back" value="{{ back }}">
+      <input type="hidden" name="scope_id" value="{{ lvl.scope_id }}"><input type="hidden" name="kind" value="{{ lvl.kind }}">
+      <input type="hidden" name="label" value="{{ lvl.label }}">
+      <div class="frow"><label>Copy of / name <input name="name" list="libnames" size="26" placeholder="Library profile or new name" required></label>
+        {{ cert_inputs() }}<button class="btn btn-success btn-sm">Preview</button></div>
+      <div class="hint">A Library profile name copies that profile (keeping its trusted CAs) and adds the usage.
+        A new name creates a new local profile.</div>
+    </form></details></div>
+  {% endif %}
+{% endmacro %}
+
+
+{% macro level(lvl, persona) %}
+  <div class="main-card kind-{{ lvl.kind }}">
+    <div class="card-header-custom"><span class="kind-tag">{{ lvl.kind }}</span>
+      <h5>{{ lvl.label }}</h5><span class="muted small">{{ persona }} &middot; scope {{ lvl.scope_id }}</span></div>
+    <div class="card-body">
+      <div class="sub" style="margin-top:0">Library profiles assigned here</div>{{ assigned(lvl.assigned) }}
+      <div class="sub">Local profiles here
+        {% if lvl.read_style %}<span class="muted small" style="font-weight:400">read with {{ lvl.read_style }}</span>{% endif %}</div>
+      {{ profiles(lvl.local, "local", lvl) }}
+      {{ new_override(lvl) }}
+    </div>
+  </div>
+{% endmacro %}

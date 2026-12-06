@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block body %}<div class="page">
+{% set plan = res.plan %}
+<h2>Result &middot; {{ plan.title }}</h2>
+{% if res.verified %}<div class="msg msg-ok"><b>Verified.</b> {{ res.message }}</div>
+{% else %}<div class="msg msg-err"><b>Not verified.</b> {{ res.message }}</div>{% endif %}
+{% if res.warning %}<div class="msg msg-warn">{{ res.warning }}</div>{% endif %}
+{% if res.verified and plan.next %}<div class="msg msg-warn"><b>Next:</b> {{ plan.next }}</div>{% endif %}
+
+<h3>Requests sent</h3>
+{% if not res.steps %}<p class="muted">Nothing was sent.</p>{% endif %}
+{% for s in res.steps %}
+<div class="main-card"><div class="card-header-custom"><h5><span class="method">{{ s.step.method }}</span> {{ s.step.path }}</h5>
+  {% if s.ok %}<span class="status-ok">OK</span>{% else %}<span class="status-fail">FAILED</span>{% endif %}
+  <span class="muted small">HTTP {{ s.code }}</span></div>
+  {% if s.note or not s.ok %}<div class="card-body">{% if s.note %}<div class="msg msg-warn">{{ s.note }}</div>{% endif %}
+  {% if not s.ok %}<pre>{{ pretty(masked(s.body)) }}</pre>{% endif %}</div>{% endif %}</div>
+{% endfor %}
+
+<details class="act" {{ 'open' if not res.verified }}><summary>Profile as read back</summary>
+<pre>{{ pretty(masked(res.after)) if res.after is not none else '(not found)' }}</pre></details>
+<p><a class="btn btn-success" href="/?{{ back }}">&larr; Back to profiles</a> &nbsp;
+   <a class="btn btn-outline" href="/audit">Change history</a></p>
+</div>{% endblock %}

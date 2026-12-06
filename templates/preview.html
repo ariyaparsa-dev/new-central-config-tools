@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block body %}<div class="page">
+<h2>Preview &middot; {{ plan.title }}</h2>
+<div class="msg msg-warn"><b>Affects:</b> {{ plan.affects }}</div>
+<div class="main-card"><div class="card-body"><table class="kv">
+  <tr><td class="k">Profile</td><td><b>{{ plan.name }}</b>
+    {% if plan.tag %}{{ plan.tag }}{% elif plan.level == 'library' %}[Library]{% elif plan.base is none %}[new local]{% else %}[local]{% endif %}</td></tr>
+  {% if plan.level == 'local' %}<tr><td class="k">Scope</td><td>{{ plan.kind }}: {{ plan.label }} ({{ plan.scope_id }})</td></tr>{% endif %}
+  <tr><td class="k">Device function</td><td>{{ plan.persona }}</td></tr>
+  {% for k, v in plan.summary %}<tr><td class="k">{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
+</table></div></div>
+
+{% set s = plan.steps[0] %}
+<h3>Request</h3>
+<div class="main-card"><div class="card-header-custom"><h5>{{ s.desc }}</h5>
+  <span><span class="method">{{ s.method }}</span> {{ s.path }}</span></div>
+  <div class="card-body"><div class="muted small">Query params: {{ s.params or '(none - Library)' }}</div>
+  {% if s.payload is not none %}<pre>{{ pretty(masked(s.payload)) }}</pre>{% endif %}</div></div>
+{% if plan.steps|length > 1 %}
+<details class="act"><summary>Fallback requests ({{ plan.steps|length - 1 }}) - used only if this one fails</summary>
+  {% for f in plan.steps[1:] %}
+  <div class="small" style="margin:6px 0"><span class="method">{{ f.method }}</span> {{ f.path }}
+    <span class="muted">&middot; {{ f.desc }}</span></div>
+  {% endfor %}
+</details>
+{% endif %}
+
+{% if plan.after is not none %}
+<details class="act"><summary>Profile before / after</summary>
+  <div class="two"><div><b>Before</b><pre>{{ pretty(masked(plan.before)) if plan.before else '(does not exist yet)' }}</pre></div>
+  <div><b>After</b><pre>{{ pretty(masked(plan.after)) }}</pre></div></div></details>
+{% endif %}
+
+<form method="post" action="/change/{{ plan.feature }}/execute" style="margin-top:16px">
+  <input type="hidden" name="plan_id" value="{{ plan.id }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <button class="btn {{ 'btn-danger' if plan.level == 'library' or plan.action in ('remove', 'delete') else 'btn-success' }}">Apply change</button>
+  &nbsp; <a class="btn btn-outline" href="/?{{ back }}">Cancel</a>
+  <span class="muted small">&nbsp; This preview expires in 10 minutes and can be used once.</span>
+</form>
+</div>{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Connection settings{% endblock %}
+{% block body %}
+<main class="page">
+  <div class="main-card" style="max-width:640px">
+    <div class="card-header-custom"><h5>{% if exists %}Connection settings{% else %}Set up Central connection{% endif %}</h5></div>
+    <div class="card-body">
+      <p>{% if exists %}Enter replacement credentials or upload an updated token.yaml. Existing secrets are not shown.{% else %}Enter your Central API credentials or choose an existing PyCentral token.yaml.{% endif %}</p>
+      <p>The app tests access with a read-only request before saving the file beside app.py. Keep it private.</p>
+      {% if error %}<p class="msg msg-err" role="alert">{{ error }}</p>{% endif %}
+      <form autocomplete="off" method="post" action="{{ url_for('connection_settings') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <p><label>Credential file <input type="file" name="token_yaml" accept=".yaml,.yml"></label></p>
+        <p>Or enter credentials to create the file:</p>
+        <p>
+          <label>Central API gateway
+            <select name="base_url">
+              <option value="">Select your Central cluster</option>
+              {% for cluster, url in gateways.items() %}
+                <option value="{{ url }}">{{ cluster }} · {{ url | replace('https://', '') }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </p>
+        <p><label>Client ID <input type="text" name="client_id" size="42"></label></p>
+        <p><label>Client secret <input type="password" name="client_secret" autocomplete="new-password" size="42"></label></p>
+        <button class="btn btn-success">Test and save</button>
+        {% if exists %}<a class="btn btn-outline" href="{{ url_for('index') }}">Cancel</a>{% endif %}
+      </form>
+    </div>
+  </div>
+</main>
+{% endblock %}

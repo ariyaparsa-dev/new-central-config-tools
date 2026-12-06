@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% from "_profiles.html" import profiles, level with context %}
+{% block body %}
+<div class="wrap">
+<aside class="side main-card">
+  <div class="card-header-custom"><h5>Scopes</h5>
+    <span class="count">{{ sites|length }} of {{ all_sites }}</span>
+    <a class="small" style="margin-left:auto" href="{{ link(refresh='sites') }}">reload</a></div>
+  <div class="card-body">
+    <form method="get" action="/">
+      {% for k in ['feature', 'persona', 'scope'] %}<input type="hidden" name="{{ k }}" value="{{ state[k] }}">{% endfor %}
+      <input type="hidden" name="devices" value="{{ '1' if state.devices else '0' }}">
+      <input type="search" name="q" value="{{ state.q }}" placeholder="Filter sites...">
+    </form>
+    <ul>{% for s in sites %}
+      <li><a href="{{ link(scope=s.scope_id) }}" class="{{ 'sel' if site and s.scope_id == site.scope_id }}">
+        <span>{% if s.is_global %}<b>{{ s.name }}</b>{% else %}{{ s.name }}{% endif %}</span>
+        {% if s.device_count is not none and not s.is_global %}<span class="count">{{ s.device_count }}</span>{% endif %}
+      </a></li>{% endfor %}</ul>
+  </div>
+</aside>
+
+<section class="content">
+  {% if error %}<div class="msg msg-err">{{ error }}</div>{% endif %}
+  <div class="toolbar">
+    <div class="tabs">{% for key, f in features.items() %}
+      <a href="{{ link(feature=key) }}" class="btn btn-outline {{ 'sel' if key == state.feature }}">{{ f.title }}</a>{% endfor %}</div>
+    <form method="get" action="/">
+      {% for k in ['feature', 'scope', 'q'] %}<input type="hidden" name="{{ k }}" value="{{ state[k] }}">{% endfor %}
+      <label>Device function&nbsp;
+        <select name="persona" onchange="this.form.submit()">
+          {% for p in personas %}<option {{ 'selected' if p == state.persona }}>{{ p }}</option>{% endfor %}
+          {% if state.persona not in personas %}<option selected>{{ state.persona }}</option>{% endif %}
+        </select></label>
+      <input type="hidden" name="devices" value="0">
+      <label><input type="checkbox" name="devices" value="1" onchange="this.form.submit()"
+        {{ 'checked' if state.devices }}> Device level</label>
+      <noscript><button class="btn btn-outline btn-sm">Apply</button></noscript>
+    </form>
+  </div>
+
+  {% if not site %}
+    <div class="main-card intro">
+      <div class="card-header-custom"><h5>RadSec with the switch Device Identity certificate</h5></div>
+      <div class="card-body">
+        <p>Customers using New Central and ClearPass can use the switch's built-in
+          <b>Device Identity</b> certificate as the RadSec client certificate instead of a custom certificate.</p>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-n">1</div>
+            <div><b>Switch certificate usage</b><br>
+              Map <code>device-identity</code> &rarr; <code>RADSEC_CLIENT</code>.</div>
+          </div>
+        </div>
+
+        <div class="msg msg-warn" style="margin:14px 0 10px">
+          <b>No SAN on the ClearPass RadSec server certificate?</b> The switch's certificate check will fail.
+          If the certificate can't be reissued with a SAN, make the switch use the certificate's CN as the server name:
+        </div>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-n">2</div>
+            <div><b>DNS</b><br>
+              Add the CN, usually a short name rather than an FQDN, as a static host that points to the ClearPass IP.</div>
+          </div>
+          <div class="step">
+            <div class="step-n">3</div>
+            <div><b>Authentication servers</b><br>
+              Clone the RadSec server with the CN as its address, then point the server group at the new profile.</div>
+          </div>
+        </div>
+
+        <p class="muted small" style="margin:14px 0 0">Pick Global or a site on the left to start.
+          Every change shows a preview first and is checked after it's applied.</p>
+      </div>
+    </div>
+  {% elif view %}
+    <h2>{{ view.title }} <span class="muted">&mdash;</span> {{ view.site_name }}
+      <span class="muted" style="font-size:.9rem">({{ view.persona }})</span></h2>
+    <p class="muted small" style="margin-top:0">Inheritance: Library &rarr; Global &rarr; site &rarr; device.
+      A local profile overrides what it inherits for that scope and below.
+      {% if writes %}Every change shows a preview first.{% endif %}</p>
+    <datalist id="libnames">{% for n in lib_names %}<option value="{{ n }}">{% endfor %}</datalist>
+
+    <div class="main-card kind-library">
+      <div class="card-header-custom"><span class="kind-tag">library</span><h5>Library profiles</h5>
+        <span class="muted small">{{ (view.library or [])|length }} profiles &middot; shared, apply where assigned</span></div>
+      <div class="card-body">{{ profiles(view.library, "library") }}</div></div>
+
+    <div class="lgrid">{% for lvl in view.levels %}{{ level(lvl, view.persona) }}{% endfor %}</div>
+
+    {% if view.include_devices and not view.is_global %}
+      <h3>Device level <span class="muted" style="font-weight:400">&middot; {{ view.persona }} devices at {{ view.site_name }}
+        {% if view.devices is not none %}({{ view.devices|length }}){% endif %}</span></h3>
+      {% if view.devices_error %}<div class="msg msg-err">Could not read the device inventory.</div>
+      {% elif not view.devices %}<p class="muted">No {{ view.persona }} devices at this site.</p>
+      {% else %}<div class="lgrid">{% for d in view.devices %}{{ level(d, view.persona) }}{% endfor %}</div>{% endif %}
+      {% if view.other_devices %}<p class="muted small">Other devices at this site (not shown):
+        {% for func, names in view.other_devices|dictsort %}<br>{{ func }}: {{ names|join(', ') }}{% endfor %}</p>{% endif %}
+    {% elif not view.is_global %}
+      <p class="muted small">Device level is off. Tick "Device level" to check each switch (one API call per device).</p>
+    {% endif %}
+  {% endif %}
+</section>
+</div>
+{% endblock %}

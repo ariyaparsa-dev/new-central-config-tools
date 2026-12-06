@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block body %}<div class="page">
+<h2>Change history <span class="muted small" style="font-weight:400">audit.jsonl &middot; newest first</span></h2>
+{% if not entries %}<p class="muted">No changes recorded yet.</p>{% endif %}
+{% for e in entries %}
+<div class="main-card"><div class="card-header-custom">
+  <h5>{{ e.title or (e.action ~ ' ' ~ e.name) }}</h5>
+  {% if e.verified %}<span class="status-ok">VERIFIED</span>{% else %}<span class="status-fail">NOT VERIFIED</span>{% endif %}
+  <span class="muted small" style="margin-left:auto">{{ e.time }}</span></div>
+  <div class="card-body small">
+  <span class="muted">{{ e.feature }} &middot; {{ e.level }}{% if e.scope %} @ {{ e.scope }}{% endif %} &middot; {{ e.persona }}</span><br>
+  {{ e.message }}{% if e.warning %}<div class="msg msg-warn">{{ e.warning }}</div>{% endif %}
+  <details class="act"><summary>Requests</summary><pre>{{ pretty(e.requests) }}</pre></details></div></div>
+{% endfor %}
+<p><a class="btn btn-outline" href="/">&larr; Back</a></p>
+</div>{% endblock %}

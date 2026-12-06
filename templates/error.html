@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block body %}<div class="page">
+<div class="msg msg-err"><b>Error:</b> {{ error }}</div>
+{% if back is not none %}<p><a class="btn btn-outline btn-sm" href="/?{{ back }}">&larr; Back</a></p>
+{% else %}<p class="muted">Check that token.yaml is in the same folder as app.py.</p>{% endif %}
+</div>{% endblock %}

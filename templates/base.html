@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}New Central Config Tools{% endblock %}</title>
+<link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/js/assign.js" defer></script>
+</head>
+<body>
+<nav class="navbar">
+  <a class="brand" href="/"><span class="brand-green">New Central</span> Config Tools<span class="ver">v{{ version }}</span></a>
+  <div class="right">
+    <a class="btn btn-outline btn-sm" href="{{ url_for('connection_settings') }}">Connection settings</a>
+    <a class="btn btn-outline btn-sm" href="/audit">Change history</a>
+    <a class="btn btn-outline btn-sm" href="/log" target="_blank">API log</a>
+    <a class="btn btn-outline btn-sm" href="/log?download=1&n=all">Download log</a>
+  </div>
+</nav>
+{% block body %}{% endblock %}
+</body>
+</html>
