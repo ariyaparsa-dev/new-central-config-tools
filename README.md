@@ -1,4 +1,4 @@
-# CNX Config Tools
+# New Central Config Tools
 
 A local Flask dashboard for viewing and updating switch certificate usage, DNS and authentication server profiles in HPE Aruba Networking New Central (CNX). The three tools can be used together to configure ClearPass RadSec with a switch's built-in Device Identity certificate.
 
