@@ -5,6 +5,7 @@ A local Flask dashboard for viewing and updating switch certificate usage, DNS a
 <p align="center">
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-blue" alt="Python"></a>
   <a href="https://flask.palletsprojects.com/"><img src="https://img.shields.io/badge/Flask-Web_App-green" alt="Flask"></a>
+  <a href="https://www.hpe.com/us/en/products/networking/aruba-central.html"><img src=https://img.shields.io/badge/Aruba%20Central-New%20Central-01A982></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-yellow" alt="License"></a>
 
 ---
