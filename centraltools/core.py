@@ -23,6 +23,7 @@ import json
 import os
 import re
 import time
+from datetime import datetime
 from urllib.parse import quote
 
 from pycentral import NewCentralBase
@@ -169,9 +170,16 @@ class CentralClient:
         resp = self.conn.command(**kwargs)
         ms = int((time.monotonic() - start) * 1000)
         code, body = resp.get("code"), resp.get("msg")
-        self.log.append({"method": method, "path": path, "params": params,
-                         "data": masked(data), "code": code, "ms": ms,
-                         "body": masked(body)})
+        self.log.append({
+            "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "method": method,
+            "path": path,
+            "params": params,
+            "data": masked(data),
+            "code": code,
+            "ms": ms,
+            "body": masked(body)
+        })
         del self.log[:-LOG_LIMIT]
         return code, body
 
@@ -279,14 +287,23 @@ class CentralClient:
         if not ok(code):
             return None
         items = body.get("config-assignment") if isinstance(body, dict) else None
-        if not isinstance(items, list) or any(
-                not isinstance(a, dict) or not a.get("profile-type")
-                or not a.get("profile-instance") for a in items):
+
+        if not isinstance(items, list):
+            return None
+
+        relevant = [
+            a for a in items
+            if isinstance(a, dict)
+            and type_match(str(a.get("profile-type", "")).lower())
+            and str(a.get("scope-id", scope_id)) == str(scope_id)
+        ]
+
+        if any(not a.get("profile-instance") for a in relevant):
             return None
         return sorted({
-            str(a.get("profile-instance")) for a in items
-            if type_match(str(a.get("profile-type", "")).lower())
-            and str(a.get("scope-id", scope_id)) == str(scope_id)})
+            str(a["profile-instance"])
+            for a in relevant
+        })
 
     def all_assignments(self, personas, refresh=False):
         """Every assignment as dicts {scope_id, scope_name, scope_kind,
@@ -431,8 +448,7 @@ class ProfileEndpoint:
     def in_effect(self, scope_id, persona):
         """Everything in effect at a scope: {'profiles', 'meta', 'style'}."""
         styles = READ_STYLES
-        if self.read_style:
-            styles = sorted(styles, key=lambda s: s[0] != self.read_style)
+
         for style, make in styles:
             code, body = self.client.call("GET", self.path,
                                           params=make(scope_id, persona))

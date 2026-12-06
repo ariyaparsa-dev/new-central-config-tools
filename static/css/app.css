@@ -177,3 +177,56 @@ table.kv td.k { color: var(--muted); white-space: nowrap; }
 }
 .checks { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding-top: 4px; }
 label.check { flex-direction: row; gap: 4px; color: var(--text); font-size: .85rem; }
+/* ---- API Log dropdown -------------------------------------------------- */
+
+.api-log-menu {
+    position: relative;
+}
+
+.api-log-menu summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.api-log-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.api-log-dropdown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 190px;
+    padding: 6px;
+    background: var(--dark-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .35);
+    z-index: 100;
+}
+
+.api-log-dropdown a,
+.api-log-dropdown button {
+    display: block;
+    width: 100%;
+    padding: 9px 12px;
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    color: var(--text);
+    text-align: left;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.api-log-dropdown a:hover,
+.api-log-dropdown button:hover {
+    background: var(--dark-card-2);
+    color: var(--hpe-green);
+}
+
+.api-log-dropdown form {
+    margin: 0;
+}

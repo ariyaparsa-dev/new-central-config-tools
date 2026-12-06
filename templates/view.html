@@ -43,7 +43,7 @@
     <div class="main-card intro">
       <div class="card-header-custom"><h5>RadSec with the switch Device Identity certificate</h5></div>
       <div class="card-body">
-        <p>Customers using New Central and ClearPass can use the switch's built-in
+        <p>Organisations using New Central and ClearPass can use the switch's built-in
           <b>Device Identity</b> certificate as the RadSec client certificate instead of a custom certificate.</p>
 
         <div class="steps">
@@ -55,8 +55,11 @@
         </div>
 
         <div class="msg msg-warn" style="margin:14px 0 10px">
-          <b>No SAN on the ClearPass RadSec server certificate?</b> The switch's certificate check will fail.
-          If the certificate can't be reissued with a SAN, make the switch use the certificate's CN as the server name:
+          <b>ClearPass RadSec server certificate without a SAN:</b><BR>
+          The switch may fail to validate the server's identity, 
+          if the certificate cannot be updated. The DNS and Authentication Server
+          tools can help configure a hostname matching the certificate's CN and
+          resolve it to the ClearPass server IP, where CN-based validation is supported.
         </div>
 
         <div class="steps">

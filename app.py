@@ -26,7 +26,9 @@ import os
 import threading
 import secrets
 from pathlib import Path
-
+from datetime import datetime
+from pathlib import Path
+from flask import abort, redirect, url_for
 from flask import (Flask, Response, abort, jsonify, redirect, render_template,
                    request, session, url_for)
 
@@ -166,6 +168,53 @@ def change_execute(feature):
         audit(APP_DIR, result)
     return render_template("result.html", res=result, back=back)
 
+@app.route("/audit/download")
+def download_audit():
+    path = Path(APP_DIR) / "audit.jsonl"
+
+    if not path.is_file():
+        return _error("No change history is available to download.", 404)
+
+    with _lock:
+        content = path.read_bytes()
+
+    response = Response(content, mimetype="application/x-ndjson")
+    response.headers["Content-Disposition"] = (
+        'attachment; filename="change_history.jsonl"'
+    )
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
+
+@app.route("/audit/clear", methods=["POST"])
+def clear_audit():
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        abort(403)
+
+    origin = request.headers.get("Origin")
+
+    if origin != request.host_url.rstrip("/"):
+        abort(403)
+
+    path = Path(APP_DIR) / "audit.jsonl"
+
+    with _lock:
+        if path.is_file() and path.stat().st_size > 0:
+            timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+
+            backup = Path(APP_DIR) / (
+                f"audit_backup_{timestamp}.jsonl"
+            )
+
+            try:
+                path.rename(backup)
+            except OSError:
+                return _error(
+                    "Could not back up change history. Nothing was cleared.",
+                    500
+                )
+
+    return redirect(url_for("audit_page"), code=303)
 
 @app.route("/audit")
 def audit_page():
@@ -198,6 +247,19 @@ def api_scopes():
     if level == "device" and wanted:
         items = [i for i in items if i.get("function") in wanted | {""}]
     return jsonify({"items": items})
+
+@app.route("/log/clear", methods=["POST"])
+def clear_api_log():
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        abort(403)
+
+    if request.headers.get("Origin") != request.host_url.rstrip("/"):
+        abort(403)
+
+    with _lock:
+        get_client().log.clear()
+
+    return redirect(url_for("index"), code=303)
 
 @app.route("/log")
 def api_log():
