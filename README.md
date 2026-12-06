@@ -1,6 +1,12 @@
 # New Central Config Tools
 
-A local Flask dashboard for viewing and updating switch certificate usage, DNS and authentication server profiles in HPE Aruba Networking New Central (CNX). The three tools can be used together to configure ClearPass RadSec with a switch's built-in Device Identity certificate.
+New Central Config Tools is a Flask-based web application designed to simplify the configuration of RadSec between HPE Aruba Networking CX switches managed by New Central (CNX) and ClearPass Policy Manager.
+
+One of the key challenges is configuring the switch to use its built-in Device Identity certificate as the RadSec client certificate, rather than requiring a custom certificate.
+
+Another challenge arises when the ClearPass RadSec server certificate does not contain a Subject Alternative Name (SAN). Depending on the switch's certificate validation behaviour, this can cause server identity validation to fail. Where the certificate cannot be reissued and CN-based matching is supported, the DNS and Authentication Server tools can be used together to configure a hostname matching the certificate's Common Name (CN) and resolve it to the ClearPass server's IP address.
+
+The application brings these three configuration components together in a single interface, providing visibility across Library, Global, site and device scopes, with a Preview → Apply → Verify workflow for configuration changes.
 
 <p align="center">
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-blue" alt="Python"></a>
