@@ -169,9 +169,10 @@
 
 
 {% macro level(lvl, persona) %}
-  <div class="main-card kind-{{ lvl.kind }}">
-    <div class="card-header-custom"><span class="kind-tag">{{ lvl.kind }}</span>
-      <h5>{{ lvl.label }}</h5><span class="muted small">{{ persona }} &middot; scope {{ lvl.scope_id }}</span></div>
+  <details class="main-card kind-{{ lvl.kind }} collapsible-card"
+          {% if lvl.kind != 'device' %}open{% endif %}>
+    <summary class="card-header-custom"><span class="kind-tag">{{ lvl.kind }}</span>
+      <h5>{{ lvl.label }}</h5><span class="muted small">{{ persona }} &middot; scope {{ lvl.scope_id }}</span></summary>
     <div class="card-body">
       <div class="sub" style="margin-top:0">Library profiles assigned here</div>{{ assigned(lvl.assigned) }}
       <div class="sub">Local profiles here
@@ -179,5 +180,5 @@
       {{ profiles(lvl.local, "local", lvl) }}
       {{ new_override(lvl) }}
     </div>
-  </div>
+  </details>
 {% endmacro %}

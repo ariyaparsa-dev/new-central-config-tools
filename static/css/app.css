@@ -230,3 +230,34 @@ label.check { flex-direction: row; gap: 4px; color: var(--text); font-size: .85r
 .api-log-dropdown form {
     margin: 0;
 }
+/* ---- Collapsible configuration levels ------------------------------- */
+
+.collapsible-card > summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.collapsible-card > summary::-webkit-details-marker {
+    display: none;
+}
+
+.collapsible-card > summary::after {
+    content: "▾";
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.collapsible-card:not([open]) > summary::after {
+    content: "▸";
+}
+
+.collapsible-card > summary:hover {
+    background: #253247;
+}
+
+.collapsible-card:not([open]) > summary {
+    border-bottom: none;
+    border-radius: 12px;
+}

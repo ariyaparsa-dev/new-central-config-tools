@@ -10,7 +10,10 @@
     <form method="get" action="/">
       {% for k in ['feature', 'persona', 'scope'] %}<input type="hidden" name="{{ k }}" value="{{ state[k] }}">{% endfor %}
       <input type="hidden" name="devices" value="{{ '1' if state.devices else '0' }}">
-      <input type="search" name="q" value="{{ state.q }}" placeholder="Filter sites...">
+      <input type="search" name="q" id="site-search"
+       value="{{ state.q }}"
+       placeholder="Filter sites..."
+       autocomplete="off">
     </form>
     <ul>{% for s in sites %}
       <li><a href="{{ link(scope=s.scope_id) }}" class="{{ 'sel' if site and s.scope_id == site.scope_id }}">
@@ -87,10 +90,21 @@
       {% if writes %}Every change shows a preview first.{% endif %}</p>
     <datalist id="libnames">{% for n in lib_names %}<option value="{{ n }}">{% endfor %}</datalist>
 
-    <div class="main-card kind-library">
-      <div class="card-header-custom"><span class="kind-tag">library</span><h5>Library profiles</h5>
-        <span class="muted small">{{ (view.library or [])|length }} profiles &middot; shared, apply where assigned</span></div>
-      <div class="card-body">{{ profiles(view.library, "library") }}</div></div>
+    <details class="main-card kind-library collapsible-card" open>
+
+        <summary class="card-header-custom">
+            <span class="kind-tag">library</span>
+            <h5>Library profiles</h5>
+            <span class="muted small">
+                {{ (view.library or [])|length }} profiles &middot; shared, apply where assigned
+            </span>
+        </summary>
+
+        <div class="card-body">
+            {{ profiles(view.library, "library") }}
+        </div>
+
+    </details>
 
     <div class="lgrid">{% for lvl in view.levels %}{{ level(lvl, view.persona) }}{% endfor %}</div>
 
@@ -108,4 +122,25 @@
   {% endif %}
 </section>
 </div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const search = document.getElementById("site-search");
+    if (!search) return;
+
+    let timer;
+
+    search.addEventListener("input", function () {
+        clearTimeout(timer);
+
+        const value = search.value.trim();
+
+        // Search after 3 characters, or reset when cleared
+        if (value.length >= 3 || value.length === 0) {
+            timer = setTimeout(function () {
+                search.form.submit();
+            }, 300);
+        }
+    });
+});
+</script>
 {% endblock %}
