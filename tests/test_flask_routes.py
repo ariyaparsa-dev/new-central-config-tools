@@ -52,7 +52,7 @@ class FlaskRouteTests(unittest.TestCase):
     def test_audit_download_returns_file(self):
         with tempfile.TemporaryDirectory() as d:
             Path(d, 'audit.jsonl').write_text('{"action":"test"}\n', encoding='utf-8')
-            with patch.object(self.module, 'APP_DIR', d):
+            with patch.object(self.module, 'DATA_DIR', Path(d)):
                 response = self.client.get('/audit/download')
             self.assertEqual(response.status_code, 200)
             self.assertIn('attachment', response.headers.get('Content-Disposition', ''))
@@ -62,7 +62,7 @@ class FlaskRouteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             active = Path(d, 'audit.jsonl')
             active.write_text('{"action":"test"}\n', encoding='utf-8')
-            with patch.object(self.module, 'APP_DIR', d):
+            with patch.object(self.module, 'DATA_DIR', Path(d)):
                 response = self.client.post('/audit/clear', headers={
                     'Origin': 'http://localhost', 'Host': 'localhost'})
             self.assertEqual(response.status_code, 303)

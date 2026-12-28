@@ -6,34 +6,43 @@ New Central configuration tools - Flask front end.
 
 Then open http://127.0.0.1:5001
 
-token.yaml must be in the same folder as app.py. The app listens on
-127.0.0.1 only. Central API calls are made one at a time (a lock in app.py),
-so the pycentral connection and token refresh are never used in parallel.
+By default, token.yaml and audit.jsonl are stored in the same folder
+as app.py. An alternative runtime data directory can be configured
+using CT_DATA_DIR.
 
-Changes: switch certificate usage, DNS entries, authentication server clones, and
-assigning / unassigning Library profiles to a scope and device function.
+The app listens on 127.0.0.1 by default. Central API calls are made
+one at a time using a thread lock, so the PyCentral connection and
+token refresh are never used in parallel.
+
+Changes: switch certificate usage, DNS entries, authentication server
+clones, and assigning / unassigning Library profiles to a scope and
+device function.
+
 Every change goes through a preview page, is re-checked before it is
-sent, and is verified by reading the profile back. Each applied change is
-recorded in audit.jsonl next to app.py.
+sent, and is verified by reading the profile back. Each applied change
+is recorded in audit.jsonl in the runtime data directory.
 
 Environment variables (optional):
-  CT_HOST       listen address (default 127.0.0.1)
-  CT_PORT       port (default 5001 - CPV uses 5000)
-  CT_READ_ONLY  set to 1 to hide all change forms
+  CT_HOST       Listen address (default: 127.0.0.1)
+  CT_PORT       Port (default: 5001 - CPV uses 5000)
+  CT_READ_ONLY  Set to 1 to disable configuration changes
+  CT_DATA_DIR   Runtime data directory (default: app.py folder)
 """
-
 import os
 import threading
 import secrets
 from pathlib import Path
 from datetime import datetime
-from pathlib import Path
-from flask import abort, redirect, url_for
-from flask import (Flask, Response, abort, jsonify, redirect, render_template,
-                   request, session, url_for)
+
+from flask import (
+    Flask, Response, abort, jsonify, redirect,
+    render_template, request, session, url_for
+)
 
 from centraltools import __version__, actions_assign, actions_clone, changes
-from centraltools.core import (SCOPE_LEVELS, CentralClient, masked, norm_func, pretty)
+from centraltools.core import (
+    SCOPE_LEVELS, CentralClient, masked, norm_func, pretty
+)
 from centraltools.web import ACTIONS, audit, build_page, read_audit
 from centraltools.credentials import (
     CENTRAL_GATEWAYS, CredentialError, credentials_from_form, install_yaml,
@@ -41,13 +50,18 @@ from centraltools.credentials import (
 from centraltools.views import _ENDPOINTS
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
+
+DATA_DIR = Path(os.environ.get("CT_DATA_DIR", APP_DIR)).resolve()
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
 WRITES = os.environ.get("CT_READ_ONLY", "0") != "1"
 
 app = Flask(__name__)
 app.config.update(SECRET_KEY=secrets.token_bytes(32),
                   SESSION_COOKIE_NAME="cnx_credentials", SESSION_COOKIE_SAMESITE="Strict",
                   SESSION_COOKIE_HTTPONLY=True)
-TOKEN_FILE = Path(APP_DIR) / "token.yaml"
+TOKEN_FILE = DATA_DIR / "token.yaml"
 _client = None
 _lock = threading.Lock()
 
@@ -61,7 +75,7 @@ def _globals():
 def get_client():
     global _client
     if _client is None:
-        _client = CentralClient.from_script_dir(__file__)
+        _client = CentralClient(str(TOKEN_FILE))
     return _client
 
 
@@ -165,12 +179,12 @@ def change_execute(feature):
             return _error(str(exc), 400, back)
         result = changes.execute(get_client(), plan)
         get_client().invalidate_assignments()
-        audit(APP_DIR, result)
+        audit(DATA_DIR, result)
     return render_template("result.html", res=result, back=back)
 
 @app.route("/audit/download")
 def download_audit():
-    path = Path(APP_DIR) / "audit.jsonl"
+    path = DATA_DIR / "audit.jsonl"
 
     if not path.is_file():
         return _error("No change history is available to download.", 404)
@@ -196,13 +210,13 @@ def clear_audit():
     if origin != request.host_url.rstrip("/"):
         abort(403)
 
-    path = Path(APP_DIR) / "audit.jsonl"
+    path = DATA_DIR / "audit.jsonl"
 
     with _lock:
         if path.is_file() and path.stat().st_size > 0:
             timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
 
-            backup = Path(APP_DIR) / (
+            backup = DATA_DIR / (
                 f"audit_backup_{timestamp}.jsonl"
             )
 
@@ -218,7 +232,7 @@ def clear_audit():
 
 @app.route("/audit")
 def audit_page():
-    return render_template("audit.html", entries=read_audit(APP_DIR, 100))
+    return render_template("audit.html", entries=read_audit(DATA_DIR, 100))
 
 
 @app.route("/api/view")
