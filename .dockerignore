@@ -1,0 +1,43 @@
+# Git repository
+.git
+.github
+.gitignore
+
+# Python virtual environments and caches
+.venv/
+venv/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+.pytest_cache/
+
+# Central credentials
+**/token*.yaml
+**/token*.yml
+**/.cnx-credentials-*/
+
+# Environment files
+.env
+.env.*
+
+# Certificates and private keys
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.p12
+
+# Runtime data and logs
+**/audit*.jsonl
+**/*.log
+**/core_check_*.json
+**/dns_view_*.json
+**/auth_servers_view_*.json
+data/
+
+# Archives
+**/*.zip
+
+# Documentation and development files
+screenshots/
+tests/
+README.md
