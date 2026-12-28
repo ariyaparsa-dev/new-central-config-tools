@@ -44,6 +44,16 @@ The dashboard displays Library profiles and local configuration at Global, site 
 
 ## Install and run
 
+New Central Config Tools supports two independent deployment options:
+
+- **Native Python:** Run directly using a Python virtual environment.
+- **Docker:** Run as a self-contained container using Docker Compose.
+
+Both deployment options provide the same dashboard and configuration
+functionality.
+
+### Option 1: Native Python
+
 Tested on **Windows with Python 3.14.2**. Direct dependencies are pinned in `requirements.txt`.
 
 From **Windows Command Prompt**, in the project folder:

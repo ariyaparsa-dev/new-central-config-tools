@@ -85,7 +85,7 @@ def build_page(client, args, refresh_sites=False, writes=False):
 
 # ---- Audit log --------------------------------------------------------------
 def audit(folder, result):
-    """Append one change (secrets masked) to audit.jsonl next to app.py."""
+    """Append one change (secrets masked) to audit.jsonl in the runtime data directory."""
     plan = result["plan"]
     entry = {
         "time": time.strftime("%Y-%m-%d %H:%M:%S"),
