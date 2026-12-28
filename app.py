@@ -27,6 +27,7 @@ Environment variables (optional):
   CT_PORT       Port (default: 5001 - CPV uses 5000)
   CT_READ_ONLY  Set to 1 to disable configuration changes
   CT_DATA_DIR   Runtime data directory (default: app.py folder)
+  CT_LOCAL_CLIENTS  Additional trusted local client IPs (comma-separated)
 """
 import os
 import threading
@@ -56,6 +57,13 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
 WRITES = os.environ.get("CT_READ_ONLY", "0") != "1"
+LOCAL_CLIENTS = {"127.0.0.1", "::1"}
+
+LOCAL_CLIENTS.update(
+    addr.strip()
+    for addr in os.environ.get("CT_LOCAL_CLIENTS", "").split(",")
+    if addr.strip()
+)
 
 app = Flask(__name__)
 app.config.update(SECRET_KEY=secrets.token_bytes(32),
@@ -82,12 +90,18 @@ def get_client():
 def _error(msg, code=400, back=None):
     return render_template("error.html", error=msg, back=back), code
 
+def _is_local_request():
+    """Allow loopback and explicitly configured local gateway addresses."""
+    return (
+        request.remote_addr in LOCAL_CLIENTS
+        and request.host.split(":")[0] in ("127.0.0.1", "localhost")
+    )
 
 @app.route("/connection", methods=["GET", "POST"])
 def connection_settings():
     global _client
-    # The credential form is strictly local, even with a custom CT_HOST.
-    if request.remote_addr not in ("127.0.0.1", "::1") or request.host.split(":")[0] not in ("127.0.0.1", "localhost"):
+    # Credential management is restricted to trusted local access.
+    if not _is_local_request():
         abort(403, "Open Connection settings directly on the local machine.")
     error = None
     status = 200
@@ -202,7 +216,7 @@ def download_audit():
 
 @app.route("/audit/clear", methods=["POST"])
 def clear_audit():
-    if request.remote_addr not in ("127.0.0.1", "::1"):
+    if not _is_local_request():
         abort(403)
 
     origin = request.headers.get("Origin")
@@ -264,7 +278,7 @@ def api_scopes():
 
 @app.route("/log/clear", methods=["POST"])
 def clear_api_log():
-    if request.remote_addr not in ("127.0.0.1", "::1"):
+    if not _is_local_request():
         abort(403)
 
     if request.headers.get("Origin") != request.host_url.rstrip("/"):

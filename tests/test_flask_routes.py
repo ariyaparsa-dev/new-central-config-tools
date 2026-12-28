@@ -75,6 +75,76 @@ class FlaskRouteTests(unittest.TestCase):
         response = self.client.get('/audit/clear')
         self.assertEqual(response.status_code, 405)
 
+    def test_connection_allows_local_client(self):
+        response = self.client.get(
+            '/connection',
+            headers={'Host': 'localhost:5001'},
+            environ_overrides={'REMOTE_ADDR': '127.0.0.1'}
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_connection_blocks_remote_client(self):
+        response = self.client.get(
+            '/connection',
+            headers={'Host': 'localhost:5001'},
+            environ_overrides={'REMOTE_ADDR': '192.0.2.10'}
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_connection_allows_trusted_gateway(self):
+        with patch.object(
+            self.module, 'LOCAL_CLIENTS',
+            {'127.0.0.1', '::1', '172.30.50.1'}
+        ):
+            response = self.client.get(
+                '/connection',
+                headers={'Host': 'localhost:5001'},
+                environ_overrides={'REMOTE_ADDR': '172.30.50.1'}
+            )
+        self.assertEqual(response.status_code, 200)
+
+    def test_connection_blocks_external_hostname(self):
+        response = self.client.get(
+            '/connection',
+            headers={'Host': 'example.com'},
+            environ_overrides={'REMOTE_ADDR': '127.0.0.1'}
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_forwarded_header_does_not_bypass_security(self):
+        response = self.client.get(
+            '/connection',
+            headers={
+                'Host': 'localhost:5001',
+                'X-Forwarded-For': '127.0.0.1'
+            },
+            environ_overrides={'REMOTE_ADDR': '192.0.2.10'}
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_audit_clear_blocks_remote_client(self):
+        response = self.client.post(
+            '/audit/clear',
+            headers={
+                'Host': 'localhost:5001',
+                'Origin': 'http://localhost:5001'
+            },
+            environ_overrides={'REMOTE_ADDR': '192.0.2.10'}
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_api_log_clear_blocks_invalid_origin(self):
+        response = self.client.post(
+            '/log/clear',
+            headers={
+                'Host': 'localhost:5001',
+                'Origin': 'http://example.com'
+            },
+            environ_overrides={'REMOTE_ADDR': '127.0.0.1'}
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(len(self.fake.log), 1)
 
 if __name__ == '__main__':
     unittest.main()
+
