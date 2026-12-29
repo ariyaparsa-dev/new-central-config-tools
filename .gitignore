@@ -9,6 +9,13 @@ __pycache__/
 venv/
 audit_backup_*.jsonl
 
+# Central credential files, including alternate environments
+token*.yaml
+token*.yml
+
+# Local container runtime data
+data/
+
 # CNX local credentials and runtime output
 token.yaml
 token.yml

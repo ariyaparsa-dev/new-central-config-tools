@@ -9,11 +9,12 @@ Another challenge arises when the ClearPass RadSec server certificate does not c
 The application brings these three configuration components together in a single interface, providing visibility across Library, Global, site and device scopes, with a Preview → Apply → Verify workflow for configuration changes.
 
 <p align="center">
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11%2B-blue" alt="Python"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.14-blue" alt="Python"></a>
   <a href="https://flask.palletsprojects.com/"><img src="https://img.shields.io/badge/Flask-Web_App-green" alt="Flask"></a>
-  <a href="https://www.hpe.com/us/en/products/networking/aruba-central.html"><img src=https://img.shields.io/badge/Aruba%20Central-New%20Central-01A982></a>
+  <a href="https://www.hpe.com/us/en/products/networking/aruba-central.html"><img src="https://img.shields.io/badge/Aruba%20Central-New%20Central-01A982" alt="New Central"></a>
+  <a href="https://www.docker.com/"><img src="https://img.shields.io/badge/Docker-Supported-2496ED" alt="Docker"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-yellow" alt="License"></a>
-
+</p>
 ---
 
 ## What you can do
@@ -38,11 +39,20 @@ The dashboard displays Library profiles and local configuration at Global, site 
 ### First-run connection setup
 
 <p align="center">
-  <img src="screenshots/screenshot-1.jpg" alt="entral connection setup with gateway selection, client credentials and YAML upload" width="800">
+  <img src="screenshots/screenshot-1.jpg" alt="Central connection setup with gateway selection, client credentials and YAML upload" width="800">
 </p>
 
-
 ## Install and run
+
+New Central Config Tools supports two independent deployment options:
+
+- **Native Python:** Run directly using a Python virtual environment.
+- **Docker:** Run as a self-contained container using Docker Compose.
+
+Both deployment options provide the same dashboard and configuration
+functionality.
+
+### Option 1: Native Python
 
 Tested on **Windows with Python 3.14.2**. Direct dependencies are pinned in `requirements.txt`.
 
@@ -63,6 +73,139 @@ Open the [local dashboard](http://127.0.0.1:5001).
 
 Keep the app on loopback for local, single-user use. The Flask development server isn't intended for production or shared deployment.
 
+### Option 2: Docker
+
+New Central Config Tools can also be deployed as a standalone Docker
+container, providing an alternative to installing Python and its
+dependencies directly on the host.
+
+#### Prerequisites
+
+- Docker Engine or Docker Desktop
+- Docker Compose
+- Internet connectivity to the New Central API gateway
+
+#### Build and start
+
+From the project directory:
+
+```bash
+docker compose up -d --build
+```
+
+Open the [local dashboard](http://127.0.0.1:5001).
+
+On first use, choose your Central API gateway and enter your client ID
+and secret, or upload an existing PyCentral `token.yaml` file.
+
+If uploading an existing credential file, ensure that the `base_url`
+uses HTTPS and does not include an API path.
+
+For example:
+
+    base_url: https://au1.api.central.arubanetworks.com
+
+Click **Test and save**. The application validates Central connectivity
+before saving the credentials in the persistent data volume.
+
+#### Persistent storage
+
+The container uses a dedicated Docker named volume,
+`cnx-config-tools-data`, mounted at `/data`.
+
+The volume stores:
+
+- Central credentials (`token.yaml`)
+- Change History (`audit.jsonl`)
+- Change History backup files
+
+Credentials and Change History are retained across container restarts,
+image upgrades and container recreation.
+
+The API Log is held in memory and resets when the application restarts.
+
+Credentials are not included in the Docker image.
+
+Native Python and Docker deployments maintain their own runtime data.
+Existing native credentials can be imported through Connection settings
+when configuring the container for the first time.
+
+#### Container management
+
+Check container status:
+
+```bash
+docker compose ps
+```
+
+View application logs:
+
+```bash
+docker compose logs -f cnx
+```
+
+Restart the application:
+
+```bash
+docker compose restart cnx
+```
+
+Stop and remove the container:
+
+```bash
+docker compose down
+```
+
+Rebuild and start after updating the source code:
+
+```bash
+docker compose up -d --build
+```
+
+**Important:** Do not use `docker compose down -v` unless you
+intentionally want to delete the persistent volume and its stored
+credentials and Change History.
+
+#### Optional environment variables
+
+The following variables can be configured through a local `.env` file
+or the host environment.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| TZ | UTC | Container time zone |
+| CT_READ_ONLY | 0 | Set to 1 to disable Central configuration changes |
+| CT_LOCAL_CLIENTS | Empty | Additional explicitly trusted client IP addresses |
+
+Example `.env` file:
+
+```dotenv
+TZ=Australia/Sydney
+CT_READ_ONLY=0
+```
+
+#### Security and network access
+
+- The container runs as a non-root user.
+- Port 5001 is published on the host loopback address only.
+- Central credentials are stored separately from the application image.
+- The application automatically discovers the container's default IPv4
+  gateway for local-access validation.
+- Existing credential validation and Preview, Apply and Verify
+  safeguards remain in place.
+- The application does not trust forwarded HTTP headers for local-access
+  validation.
+- The Docker deployment is intended for local, single-user operation.
+  The Flask development server is not intended for production, public
+  or shared network hosting.
+
+Automatic gateway discovery has been validated using Docker Desktop
+on Windows. Other Docker networking environments may require an
+explicit trusted client address.
+
+Both deployment options provide the same application functionality
+and operate independently of other applications.
+
 ## Preview, apply and verify
 
 1. **Preview:** Review the profile, scope, device function and planned request. Preview sends no configuration write. A preview is single use and expires after 10 minutes.
@@ -80,7 +223,19 @@ Use **Change history** to review recorded attempts. System-generated profiles ar
 
 ## Credentials and local data
 
-`token.yaml` is not encrypted. Keep it private and out of Git, along with temporary `.cnx-credentials-*/` folders, `audit.jsonl` and API captures. Treat logs as tenant data even when known secret fields are masked. Use disposable profiles for live smoke tests and don't publish real tenant data as examples or fixtures.
+`token.yaml` contains sensitive Central credentials and is not encrypted.
+
+Keep credential files, temporary `.cnx-credentials-*/` folders,
+`audit.jsonl`, Change History backups and API captures private and out
+of Git and public repositories.
+
+For Docker deployments, credentials and Change History are stored in
+the dedicated persistent volume and are not included in the
+application image.
+
+Treat logs as tenant data even when known secret fields are masked.
+Use disposable profiles for live smoke tests and do not publish
+real tenant data as examples or fixtures.
 
 ## Tests
 
@@ -88,7 +243,29 @@ Use **Change history** to review recorded attempts. System-generated profiles ar
 .venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-The 12 offline tests cover credential-file setup and replacement, blocked writes after failed or stale pre-checks, and uncertain or partial results. They use mocked Central calls. A separate clean-install check confirmed that the setup page opens without `token.yaml`.
+The 55 offline regression tests cover:
+
+- Credential setup, validation and replacement
+- Dashboard query state and site filtering
+- Scoped profile visibility and Library assignments
+- API logging, secret masking and Change History
+- Configuration write safety and read-back verification
+- Local-access restrictions and forwarded-header rejection
+- Docker gateway discovery and failure handling
+
+The tests use mocked Central API calls and do not require a live
+Central environment.
+
+Docker deployment has also been validated using:
+
+- Windows Docker Desktop 4.77.0
+- Docker Engine 29.5.3
+- Docker Compose v5.1.4
+- Python 3.14.11 on Debian Linux (amd64)
+
+Validation includes image construction, Central connectivity,
+non-root execution, automatic gateway discovery, configuration
+changes and persistent credential and Change History storage.
 
 ## Known limits
 
