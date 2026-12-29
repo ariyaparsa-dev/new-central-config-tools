@@ -12,6 +12,7 @@ services:
       CT_DATA_DIR: "/data"
       CT_READ_ONLY: "${CT_READ_ONLY:-1}"
       CT_LOCAL_CLIENTS: "${CT_LOCAL_CLIENTS:-}"
+      CT_TRUST_DOCKER_GATEWAY: "1"
 
     ports:
       - "127.0.0.1:5001:5001"

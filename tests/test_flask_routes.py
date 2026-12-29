@@ -6,7 +6,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, patch, mock_open
 
 
 class FlaskRouteTests(unittest.TestCase):
@@ -144,6 +144,49 @@ class FlaskRouteTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(len(self.fake.log), 1)
+
+    def test_docker_gateway_discovery(self):
+        routes = (
+            "Iface Destination Gateway Flags RefCnt Use Metric Mask\n"
+            "eth0 00000000 010016AC 0003 0 0 0 00000000\n"
+        )
+
+        with patch("builtins.open", mock_open(read_data=routes)):
+            self.assertEqual(
+                self.module._docker_gateway(),
+                "172.22.0.1"
+            )
+
+    def test_docker_gateway_missing_route(self):
+        routes = (
+            "Iface Destination Gateway Flags RefCnt Use Metric Mask\n"
+            "eth0 000016AC 00000000 0001 0 0 0 0000FFFF\n"
+        )
+
+        with patch("builtins.open", mock_open(read_data=routes)):
+            self.assertIsNone(self.module._docker_gateway())
+
+    def test_docker_gateway_missing_route_file(self):
+        with patch("builtins.open", side_effect=FileNotFoundError):
+            self.assertIsNone(self.module._docker_gateway())
+
+    def test_docker_gateway_invalid_route(self):
+        routes = (
+            "Iface Destination Gateway Flags RefCnt Use Metric Mask\n"
+            "eth0 00000000 INVALID 0003 0 0 0 00000000\n"
+        )
+
+        with patch("builtins.open", mock_open(read_data=routes)):
+            self.assertIsNone(self.module._docker_gateway())
+
+    def test_docker_gateway_inactive_route(self):
+        routes = (
+            "Iface Destination Gateway Flags RefCnt Use Metric Mask\n"
+            "eth0 00000000 010016AC 0002 0 0 0 00000000\n"
+        )
+
+        with patch("builtins.open", mock_open(read_data=routes)):
+            self.assertIsNone(self.module._docker_gateway())
 
 if __name__ == '__main__':
     unittest.main()

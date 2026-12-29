@@ -28,10 +28,13 @@ Environment variables (optional):
   CT_READ_ONLY  Set to 1 to disable configuration changes
   CT_DATA_DIR   Runtime data directory (default: app.py folder)
   CT_LOCAL_CLIENTS  Additional trusted local client IPs (comma-separated)
+  CT_TRUST_DOCKER_GATEWAY  Set to 1 to trust the Linux default gateway
 """
 import os
 import threading
 import secrets
+import socket
+import struct
 from pathlib import Path
 from datetime import datetime
 
@@ -57,6 +60,38 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
 WRITES = os.environ.get("CT_READ_ONLY", "0") != "1"
+def _docker_gateway():
+    """Discover the default IPv4 gateway from the Linux routing table."""
+    try:
+        with open("/proc/net/route", encoding="ascii") as routes:
+            next(routes, None)
+
+            for line in routes:
+                fields = line.split()
+
+                if len(fields) < 8:
+                    continue
+
+                destination = fields[1]
+                gateway = fields[2]
+                flags = int(fields[3], 16)
+
+                if (
+                    destination == "00000000"
+                    and fields[7] == "00000000"
+                    and gateway != "00000000"
+                    and (flags & 0x3) == 0x3
+                ):
+                    return socket.inet_ntoa(
+                        struct.pack("<L", int(gateway, 16))
+                    )
+
+    except (OSError, ValueError, struct.error):
+        pass
+
+    return None
+
+
 LOCAL_CLIENTS = {"127.0.0.1", "::1"}
 
 LOCAL_CLIENTS.update(
@@ -64,6 +99,12 @@ LOCAL_CLIENTS.update(
     for addr in os.environ.get("CT_LOCAL_CLIENTS", "").split(",")
     if addr.strip()
 )
+
+if os.environ.get("CT_TRUST_DOCKER_GATEWAY", "0") == "1":
+    gateway = _docker_gateway()
+
+    if gateway:
+        LOCAL_CLIENTS.add(gateway)
 
 app = Flask(__name__)
 app.config.update(SECRET_KEY=secrets.token_bytes(32),
